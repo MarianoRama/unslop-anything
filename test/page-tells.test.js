@@ -29,6 +29,14 @@ test("hover-no-focus flags a control styled on hover in a file with no focus sty
   assert.deepStrictEqual(linesFor("hover-no-focus", 'const css = ".btn:hover { color: red }";\n', "a.tsx"), []);
 });
 
+test("accent-word reads an underlined word in a heading", () => {
+  const rulesFor = (src) => scanSource(src, "Hero.tsx", { kind: "web" }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor("<h1>Our <u>fast</u> platform</h1>\n"), ["accent-word"]);
+  // A plain heading, and a note outside the heading, stay quiet.
+  assert.deepStrictEqual(rulesFor("<h1>Our fast platform</h1>\n"), []);
+  assert.deepStrictEqual(rulesFor("<p>See <u>note</u>.</p>\n"), []);
+});
+
 test("accent-word flags one colored, italic or highlighted phrase inside a heading", () => {
   assert.deepStrictEqual(linesFor("accent-word", '<h1>Ship invoices <span class="text-indigo-600">faster</span></h1>\n', "a.html"), [1]);
   assert.deepStrictEqual(linesFor("accent-word", "<h2>Built for <em>busy</em> teams</h2>\n", "a.html"), [1]);
@@ -53,6 +61,24 @@ test("template-punctuation flags meta joined by middle dots and arrows glued to 
   assert.deepStrictEqual(linesFor("template-punctuation", '<input type="password" value="••••">\n', "a.html"), []);
 });
 
+test("placeholder-content reads the random avatar services", () => {
+  const rulesFor = (src) => scanSource(src, "Team.tsx", { kind: "web" }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor('<img src="https://avatar.iran.liara.run/public" alt="" />\n'), ["placeholder-content"]);
+  assert.deepStrictEqual(rulesFor('<img src="https://ui-avatars.com/api/?name=A" alt="" />\n'), ["placeholder-content"]);
+  assert.deepStrictEqual(rulesFor('<img src="https://api.dicebear.com/7.x/avataaars/svg" alt="" />\n'), ["placeholder-content"]);
+  assert.deepStrictEqual(rulesFor('<img src="https://fakeimg.pl/600x400" alt="" />\n'), ["placeholder-content"]);
+  assert.deepStrictEqual(rulesFor('<img src="https://lorempixel.com/600/400" alt="" />\n'), ["placeholder-content"]);
+  assert.deepStrictEqual(rulesFor('<img src="https://placeimg.com/600/400" alt="" />\n'), ["placeholder-content"]);
+  assert.deepStrictEqual(rulesFor('<img src="https://placehold.it/600x400" alt="" />\n'), ["placeholder-content"]);
+  assert.deepStrictEqual(rulesFor('<img src="https://source.unsplash.com/600x400" alt="" />\n'), ["placeholder-content"]);
+  assert.deepStrictEqual(rulesFor('<img src="https://placecage.com/600/400" alt="" />\n'), ["placeholder-content"]);
+  assert.deepStrictEqual(rulesFor('<img src="https://stevensegallery.com/600/400" alt="" />\n'), ["placeholder-content"]);
+  assert.deepStrictEqual(rulesFor('<img src="https://generated.photos/face/1" alt="" />\n'), ["placeholder-content"]);
+  assert.deepStrictEqual(rulesFor('<img src="https://fakestoreapi.com/img/1.jpg" alt="" />\n'), ["placeholder-content"]);
+  // A real photo stays quiet.
+  assert.deepStrictEqual(rulesFor('<img src="/team/ada.jpg" alt="Ada" />\n'), []);
+});
+
 test("placeholder-content flags stock faces, placeholder images and placeholder names, not input placeholders", () => {
   assert.deepStrictEqual(linesFor("placeholder-content", '<img src="https://i.pravatar.cc/150?img=12" alt="Sarah">\n', "a.html"), [1]);
   assert.deepStrictEqual(linesFor("placeholder-content", 'const avatar = "https://randomuser.me/api/portraits/men/32.jpg";\n', "a.ts"), [1]);
@@ -64,6 +90,56 @@ test("placeholder-content flags stock faces, placeholder images and placeholder 
   assert.deepStrictEqual(linesFor("placeholder-content", '<TextField placeholder={"Jane Doe"} />\n', "a.tsx"), []);
   assert.deepStrictEqual(linesFor("placeholder-content", '<p data-name="Acme">Acme</p>\n', "a.html"), []);
   assert.deepStrictEqual(linesFor("placeholder-content", "<p>Revenue $123,4567</p>\n", "a.html"), []);
+});
+
+test("placeholder-content leaves Vue and Angular bound input placeholders alone (issue #1030)", () => {
+  const rule = "placeholder-content";
+  const vue = "SignupForm.vue";
+  const angular = "signup.component.html";
+  for (const attr of [":placeholder", "v-bind:placeholder"]) {
+    assert.deepStrictEqual(linesFor(rule, `<template>\n  <input ${attr}="'John Doe'" aria-label="Name" />\n</template>\n`, vue), []);
+    assert.deepStrictEqual(linesFor(rule, `<input ${attr}='"Jane Doe"' aria-label="Name" />\n`, vue), []);
+  }
+  for (const attr of ["[placeholder]", "[attr.placeholder]"]) {
+    assert.deepStrictEqual(linesFor(rule, `<input ${attr}="'Jane Doe'" aria-label="Name" />\n`, angular), []);
+    assert.deepStrictEqual(linesFor(rule, `<input ${attr}='"John Doe"' aria-label="Name" />\n`, angular), []);
+  }
+  assert.deepStrictEqual(linesFor(rule, "<template>\n  <p>Signed in as John Doe</p>\n</template>\n", vue), [2]);
+  assert.deepStrictEqual(linesFor(rule, "<p>Signed in as Jane Doe</p>\n", angular), [1]);
+  // A hint and visible content on the same line must be treated separately.
+  assert.deepStrictEqual(linesFor(rule, `<input :placeholder="'John Doe'" aria-label="Name" /><p>John Doe</p>\n`, vue), [1]);
+  assert.deepStrictEqual(linesFor(rule, `<input [placeholder]="'Jane Doe'" aria-label="Name" /><p>Jane Doe</p>\n`, angular), [1]);
+});
+
+test("hidden-at-rest reads AOS's two-class pair", () => {
+  const rulesFor = (src) => scanSource(src, "a.css", { kind: "web" }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor(".aos-init { opacity: 0; }\n.aos-animate { opacity: 1; }\n"), ["hidden-at-rest"]);
+  // The hide class alone, with nothing that reveals it, stays quiet.
+  assert.deepStrictEqual(rulesFor(".aos-init { opacity: 0; }\n"), []);
+  // GSAP's data attribute and class spellings are the same pair.
+  assert.deepStrictEqual(rulesFor("[data-gsap] { opacity: 0; }\n[data-gsap].gsap-in { opacity: 1; }\n"), ["hidden-at-rest"]);
+  assert.deepStrictEqual(rulesFor(".gsap-fade { opacity: 0; }\n.gsap-fade.is-in { opacity: 1; }\n"), ["hidden-at-rest"]);
+});
+
+test("hidden-at-rest respects scripting media guards (issue #1032)", () => {
+  for (const [hide, show] of [["opacity: 0", "opacity: 1"], ["visibility: hidden", "visibility: visible"]]) {
+    const reveal = `.reveal { ${hide} }\n.reveal.is-visible { ${show} }\n`;
+    const check = (css) => linesFor("hidden-at-rest", css, "a.css");
+    assert.deepStrictEqual(check(`@media (scripting: enabled) {\n${reveal}}`), []);
+    assert.deepStrictEqual(check(`@media (scripting: enabled) and (min-width: 600px) {\n${reveal}}`), []);
+    assert.deepStrictEqual(check(`@media (scripting: enabled), (min-width: 600px) {\n${reveal}}`), [2]);
+    assert.deepStrictEqual(check(`@media not (scripting: enabled) {\n${reveal}}`), [2]);
+    assert.deepStrictEqual(check(`${reveal}@media (scripting: none) { .reveal { ${show} } }`), []);
+    assert.deepStrictEqual(check(`${reveal}@media (scripting: none) { .other { ${show} } }`), [1]);
+    assert.deepStrictEqual(check(`@media (prefers-reduced-motion: no-preference) {\n${reveal}}`), [2]);
+    assert.deepStrictEqual(check(reveal), [1]);
+  }
+  const both = ".reveal { opacity: 0; visibility: hidden; }\n.reveal.is-visible { opacity: 1; visibility: visible; }\n";
+  assert.deepStrictEqual(linesFor("hidden-at-rest", `${both}@media (scripting: none) { .reveal { opacity: 1; } }`, "a.css"), [1]);
+  assert.deepStrictEqual(linesFor("hidden-at-rest", `${both}@media (scripting: none) { .reveal { opacity: 1; visibility: visible; } }`, "a.css"), []);
+  const imp = ".reveal { opacity: 0 !important; }\n.reveal.is-visible { opacity: 1 !important; }\n";
+  assert.deepStrictEqual(linesFor("hidden-at-rest", `${imp}@media (scripting: none) { .reveal { opacity: 1; } }`, "a.css"), [1]);
+  assert.deepStrictEqual(linesFor("hidden-at-rest", `${imp}@media (scripting: none) { .reveal { opacity: 1 !important; } }`, "a.css"), []);
 });
 
 test("hidden-at-rest flags a reveal class that only a script makes visible", () => {
@@ -78,6 +154,16 @@ test("hidden-at-rest flags a reveal class that only a script makes visible", () 
   assert.deepStrictEqual(linesFor("hidden-at-rest", ".fade-enter-from { opacity: 0 }\n.fade-enter-from.x { opacity: 1 }\n", "a.css"), []);
   assert.deepStrictEqual(linesFor("hidden-at-rest", ".icon { visibility: hidden }\n[aria-selected='true'] .icon { visibility: visible }\n", "a.css"), []);
   assert.deepStrictEqual(linesFor("hidden-at-rest", ".menu-panel { opacity: 0 }\n.menu-panel.open { opacity: 1 }\n", "a.css"), []);
+});
+
+test("animate-layout reads inset, gap and grid-template transitions", () => {
+  const rulesFor = (src) => scanSource(src, "Panel.tsx", { kind: "web" }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor('<div className="transition-[inset]" />\n'), ["animate-layout"]);
+  assert.deepStrictEqual(rulesFor('<div className="transition-[gap]" />\n'), ["animate-layout"]);
+  assert.deepStrictEqual(rulesFor('<div className="transition-[grid-template-rows]" />\n'), ["animate-layout"]);
+  // Colour and transform are the fix, not the tell.
+  assert.deepStrictEqual(rulesFor('<div className="transition-[color]" />\n'), []);
+  assert.deepStrictEqual(rulesFor('<div className="transition-transform" />\n'), []);
 });
 
 test("animate-layout flags transitions and keyframes on width, height, position and spacing", () => {
@@ -96,6 +182,10 @@ test("animate-layout flags transitions and keyframes on width, height, position 
 test("rtl-physical flags left and right sides on a right-to-left screen", () => {
   assert.deepStrictEqual(linesFor("rtl-physical", '<html dir="rtl">\n<div class="ml-4 p-2">x</div>\n', "a.html"), [2]);
   assert.deepStrictEqual(linesFor("rtl-physical", '<p className="text-left">مرحبا بكم</p>\n', "a.tsx"), [1]);
+  // The physical offsets are the same tell (issue reported from 3.5.0).
+  assert.deepStrictEqual(linesFor("rtl-physical", '<html dir="rtl">\n<div class="left-0 right-0">x</div>\n', "a.html"), [2]);
+  assert.deepStrictEqual(linesFor("rtl-physical", '<html dir="rtl">\n<div class="inset-0">x</div>\n', "a.html"), []);
+  assert.deepStrictEqual(linesFor("rtl-physical", '<html dir="rtl">\n<div class="-left-0">x</div>\n', "a.html"), [2]);
   assert.deepStrictEqual(linesFor("rtl-physical", '<html dir="rtl"><style>\n.card { margin-left: 8px }\n</style>\n', "a.html"), [2]);
   assert.deepStrictEqual(linesFor("rtl-physical", "<style>\n.t { letter-spacing: .1em }\n</style>\n<p class=\"t\">مرحبا</p>\n", "a.html"), [2]);
   assert.deepStrictEqual(linesFor("rtl-physical", '<html dir="rtl">\n<div class="ml-4 rtl:mr-4 rtl:ml-0">x</div>\n', "a.html"), []);
