@@ -6901,8 +6901,14 @@ const rules = [
           "g",
         );
         for (const m of matches(prop, code)) {
-          const tag = /^<([\w.:-]+)/.exec(ownerTag(code, m.index) ?? "")?.[1].split(".").pop();
-          if (tag && /Stat(?![a-rt-z])|Metric|Kpi|KPI|Counter/.test(tag)) hits.push(m.index);
+          const owner = ownerTag(code, m.index);
+          const name = /^<([\w.:-]+)/.exec(owner ?? "")?.[1];
+          if (!name || !/Stat(?![a-rt-z])|Metric|Kpi|KPI|Counter/.test(name.split(".").pop())) continue;
+          // The match must be one of the tag's own attributes. ownerTag blanks the {...} values
+          // of other props, so text inside one (title={`value="12K"`}) reads as spaces there.
+          const start = code.lastIndexOf(`<${name}`, m.index);
+          const key = /^\w+/.exec(m[0])[0];
+          if (owner.slice(m.index - start, m.index - start + key.length) === key) hits.push(m.index);
         }
       }
       return hits;

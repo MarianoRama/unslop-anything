@@ -11441,6 +11441,8 @@ test("invented-stat reads a statistic passed as a JSX prop on a stat component (
   assert.deepStrictEqual(lines('<StatusBadge value="98%" />\n'), []);
   assert.deepStrictEqual(lines('<StatCard value={stats.users} label="Active users" />\n'), []);
   assert.deepStrictEqual(lines('<StatCard value="Users" />\n'), []);
+  // Text inside another prop's expression is not a prop of the tag.
+  assert.deepStrictEqual(lines('<StatCard title={`value="12K"`} value={stats.users} />\n'), []);
   // The data literal still reports once, not twice.
   assert.deepStrictEqual(lines('const stats = [{ value: "12K", label: "Active users" }];\n'), [1]);
 });
