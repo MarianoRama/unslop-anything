@@ -495,6 +495,19 @@ test("oops-error ignores log calls and thrown errors", () => {
   assert.deepStrictEqual(scanSource('const msg = "Oops, something went wrong";\n', "a.ts").map((f) => f.rule), ["oops-error"]);
 });
 
+test("oops-error reads one adverb between went or gone and wrong (issue #1188)", () => {
+  const lines = (src) => scanSource(src, "Error.tsx", { kind: "web" }).filter((f) => f.rule === "oops-error").map((f) => f.line);
+  for (const adverb of ["terribly", "horribly", "seriously", "very", "badly", "really"]) {
+    assert.deepStrictEqual(lines(`<p>Something went ${adverb} wrong.</p>\n`), [1], adverb);
+    assert.deepStrictEqual(lines(`<p>Something has gone ${adverb} wrong</p>\n`), [1], adverb);
+    assert.deepStrictEqual(lines(`<p>Something's gone ${adverb} wrong!</p>\n`), [1], adverb);
+  }
+  // A line that names a cause and a next step stays quiet, with or without the adverb.
+  assert.deepStrictEqual(lines("<p>Something went terribly wrong. Check your connection and try again.</p>\n"), []);
+  // Two words in between are not this dead end.
+  assert.deepStrictEqual(lines("<p>Something went in the wrong direction</p>\n"), []);
+});
+
 test("oops-error reads the non-English dead ends", () => {
   const rulesFor = (src) => scanSource(src, "Error.tsx").map((f) => f.rule);
   for (const line of ["Algo salió mal", "Se ha producido un error", "Etwas ist schiefgelaufen", "Ein Fehler ist aufgetreten", "Une erreur est survenue"]) {
