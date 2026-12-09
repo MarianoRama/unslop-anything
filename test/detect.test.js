@@ -1407,6 +1407,20 @@ test("vague-button leaves Submit in headings and plain text alone (issue #501)",
   assert.deepStrictEqual(rulesFor("<TouchableOpacity onPress={go}>\n  <Text>Tap here</Text>\n</TouchableOpacity>\n", "mobile"), ["vague-button"]);
 });
 
+test("vague-button reads Submit, Click here and Tap here with a trailing arrow or ! (issue #1187)", () => {
+  const rulesFor = (src, kind = "web") => scanSource(src, "Form.tsx", { kind }).filter((f) => f.rule === "vague-button").map((f) => f.rule);
+  for (const tail of [" →", " ›", " »", " &rarr;", " &raquo;", "!", " !"]) {
+    assert.deepStrictEqual(rulesFor(`<button type="submit">Submit${tail}</button>\n`), ["vague-button"], tail);
+    assert.deepStrictEqual(rulesFor(`<a href="/docs">Click here${tail}</a>\n`), ["vague-button"], tail);
+  }
+  assert.deepStrictEqual(rulesFor("<Pressable onPress={go}><Text>Tap here →</Text></Pressable>\n", "mobile"), ["vague-button"]);
+  // More words say what happens, so they stay quiet.
+  assert.deepStrictEqual(rulesFor('<button type="submit">Submit order →</button>\n'), []);
+  assert.deepStrictEqual(rulesFor('<a href="/file.zip">Click here to download »</a>\n'), []);
+  // Outside a button or link, the arrow does not change anything (issue #501).
+  assert.deepStrictEqual(rulesFor("<h2>Submit →</h2>\n"), []);
+});
+
 test("vague-button catches Swift, Compose and Flutter buttons", () => {
   assert.deepStrictEqual(scanSource('Button("Submit") { save() }', "a.swift").map((f) => f.rule), ["vague-button"]);
   assert.deepStrictEqual(scanSource('Button(onClick = {}) { Text("Submit") }', "a.kt").map((f) => f.rule), ["vague-button"]);

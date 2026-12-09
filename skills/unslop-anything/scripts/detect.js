@@ -6610,7 +6610,9 @@ const rules = [
       // This walk has its own budget, so unclosed tags here cannot stop the
       // <input> and native branches below.
       const tagBudget = { spent: 0 };
-      const labels = [...matches(/>\s*(?:Submit|Click here|Tap here)\s*</i, code)];
+      // A trailing arrow (→ › » &rarr; &raquo;) or "!" still ends the label, as in the
+      // "Learn more" branch (issue #824): "Submit →" says no more than "Submit" (#1187).
+      const labels = [...matches(/>\s*(?:Submit|Click here|Tap here)\s*(?:(?:→|›|»|&rarr;|&raquo;|!)\s*)?</i, code)];
       if (labels.length) {
         // Nuxt's <NuxtLink> / <nuxt-link> counts like <RouterLink> (issue #1102).
         const buttonTag = /<(\/?)(a|button|Link|NavLink|RouterLink|router-link|NuxtLink|nuxt-link|Pressable|Touchable\w*|[A-Za-z][\w.:-]*?(?:button|btn))(?=[\s/>])/gi;
