@@ -8992,6 +8992,21 @@ test("decorative-pulse flags animate-bounce and looping CSS keyframe badges, not
   assert.deepStrictEqual(pulse(".loader, .skeleton { animation: pulse 1s infinite; }\n", "a.css"), []);
 });
 
+test("decorative-pulse reads a Tailwind arbitrary animate-[...] value that names a looping keyframe (issue #1202)", () => {
+  const lines = (src, file = "Status.tsx") => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "decorative-pulse").map((f) => f.line);
+  // The keyframe named first in the arbitrary value is the same loop as the named class.
+  assert.deepStrictEqual(lines('<span className="animate-[ping_1s_cubic-bezier(0,0,0.2,1)_infinite] rounded-full bg-green-400" />\n'), [1]);
+  assert.deepStrictEqual(lines('<Badge className="animate-[pulse_2s_ease-in-out_infinite]">New</Badge>\n'), [1]);
+  assert.deepStrictEqual(lines('<span className="animate-[bounce_1s_infinite]">↓</span>\n'), [1]);
+  assert.deepStrictEqual(lines(".badge {\n  @apply animate-[ping_1s_infinite];\n}\n", "app.css"), [2]);
+  // A spinner stays quiet, and so does a skeleton marked as loading, by role or by its neutral shape.
+  assert.deepStrictEqual(lines('<div className="animate-[spin_1s_linear_infinite]" />\n'), []);
+  assert.deepStrictEqual(lines('<div className="animate-[pulse_2s_infinite] h-4 w-32 rounded bg-gray-200" aria-busy="true" />\n'), []);
+  assert.deepStrictEqual(lines(".a {\n  @apply animate-[pulse_2s_infinite] bg-gray-200;\n}\n", "app.css"), []);
+  // A keyframe that only starts with the word is not the loop: pingback is not ping.
+  assert.deepStrictEqual(lines('<span className="animate-[pingback_1s_infinite]" />\n'), []);
+});
+
 test("blankComments preserves protocol-relative CSS URLs without treating SCSS line comments as URLs", () => {
   const pulse = (src, file) => scanSource(src, file).filter((f) => f.rule === "decorative-pulse").map((f) => f.rule);
   const css = ".asset{background:url(//cdn.example/a//b.svg)}.badge{animation:pulse 1s infinite}";

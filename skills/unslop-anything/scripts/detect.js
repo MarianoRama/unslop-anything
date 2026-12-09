@@ -1827,10 +1827,12 @@ const LOADING_ANIMATION_NAME = /(?:^|[-_])(?:spin|loader|loading|skeleton|shimme
 // reduced-motion. shadcn/ui's Skeleton (#497) pulses on a theme token (bg-accent, or bg-primary/10
 // in older versions) and says "skeleton" in its tag, its data-slot or its file name instead.
 function isSkeletonPulse(code, m, file) {
-  if (!/\banimate-pulse\b/.test(m[0])) return false;
+  // An arbitrary value that starts with the pulse keyframe (animate-[pulse_2s_infinite]) is the
+  // same pulse as animate-pulse (#1202).
+  if (!/\banimate-(?:pulse\b|\[pulse[_\]])/.test(m[0])) return false;
   // Only the pulse is a loading state: another animation in the same string (hover:animate-ping)
   // still counts. animate-spin and animate-none are not flagged by either rule anyway.
-  if (/\banimate-(?:\[|(?!(?:pulse|spin|none)\b)[\w-])/.test(m[0])) return false;
+  if (/\banimate-(?:\[(?!(?:pulse|spin)[_\]])|(?!(?:pulse|spin|none)\b)[\w-])/.test(m[0])) return false;
   if (/\bbg-(?:gray|slate|zinc|neutral|stone|muted|accent)\b|\bbg-primary\/\d+|skeleton/i.test(m[0])) return true;
   if (/(?:^|[\\/])skeleton\.[\w.]+$/i.test(file || "")) return true;
   // Otherwise, the opening tag that owns the class string: the nearest "<Name" before it whose
@@ -5378,7 +5380,9 @@ const rules = [
     fix: "Animate only what is live or loading. Remove looping motion from badges, dots, and buttons.",
     find({ code, stack, file }) {
       const hits = [];
-      if (stack !== "css") for (const m of matches(/["'`][^"'`\n]*\banimate-(?:pulse|ping|bounce)\b[^"'`\n]*["'`]/, code)) {
+      // An arbitrary value that names the keyframe first, animate-[ping_1s_infinite], is the same
+      // loop (#1202). animate-[spin_...] is a loader and stays quiet.
+      if (stack !== "css") for (const m of matches(/["'`][^"'`\n]*\banimate-(?:(?:pulse|ping|bounce)\b|\[(?:pulse|ping|bounce)[_\]])[^"'`\n]*["'`]/, code)) {
         if (isSkeletonPulse(code, m, file)) continue;
         hits.push(m.index);
       }
@@ -5386,7 +5390,7 @@ const rules = [
       // is the same loop as animate-pulse in a className. A rule for a skeleton keeps
       // its pulse, and the skeleton shapes above stay quiet the same way.
       if (stack !== "dart" && stack !== "kotlin" && stack !== "swift") {
-        for (const m of matches(/(?<![\w-])@apply\b[^;{}\n]*\banimate-(?:pulse|ping|bounce)\b[^;{}\n]*/g, code)) {
+        for (const m of matches(/(?<![\w-])@apply\b[^;{}\n]*\banimate-(?:(?:pulse|ping|bounce)\b|\[(?:pulse|ping|bounce)[_\]])[^;{}\n]*/g, code)) {
           if (isSkeletonPulse(code, m, file)) continue;
           const back = code.slice(Math.max(0, m.index - 200), m.index);
           const selector = back.slice(back.lastIndexOf("}") + 1);
