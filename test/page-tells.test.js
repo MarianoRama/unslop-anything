@@ -344,6 +344,25 @@ test("animate-layout reads inset, gap and grid-template transitions", () => {
   assert.deepStrictEqual(rulesFor('<div className="transition-transform" />\n'), []);
 });
 
+test("animate-layout lets a 0fr to 1fr grid accordion through, as its fix suggests (issue #1098)", () => {
+  const { rules } = require("../skills/unslop-anything/scripts/detect.js");
+  assert.match(rules.find((r) => r.id === "animate-layout").fix, /grid-template-rows from 0fr to 1fr for an accordion/);
+  const css = ".accordion { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.3s ease; }\n.accordion.open { grid-template-rows: 1fr; }\n";
+  assert.deepStrictEqual(linesFor("animate-layout", css, "a.css"), []);
+  assert.deepStrictEqual(linesFor("animate-layout", `<style>\n${css}</style>\n`, "a.html"), []);
+  assert.deepStrictEqual(linesFor("animate-layout", "@keyframes open {\n  from { grid-template-rows: 0fr }\n  to { grid-template-rows: 1fr }\n}\n", "a.css"), []);
+  assert.deepStrictEqual(linesFor("animate-layout", '<div className="grid grid-rows-[0fr] transition-[grid-template-rows] duration-300 data-[state=open]:grid-rows-[1fr]" />\n', "a.tsx"), []);
+  assert.deepStrictEqual(linesFor("animate-layout", 'const style = { display: "grid", gridTemplateRows: open ? "1fr" : "0fr", transition: "grid-template-rows .3s" };\n', "a.tsx"), []);
+  assert.deepStrictEqual(linesFor("animate-layout", ".accordion { grid-template-rows: 0fr; transition: grid-template-rows .3s, height .3s; }\n.accordion.open { grid-template-rows: 1fr; }\n", "a.css"), [1]);
+  assert.deepStrictEqual(linesFor("animate-layout", ".list { grid-template-rows: 0fr; transition: grid-template-columns .3s; }\n.list.open { grid-template-rows: 1fr; }\n", "a.css"), [1]);
+  assert.deepStrictEqual(linesFor("animate-layout", ".panel { grid-template-rows: 0px; transition: grid-template-rows .3s; }\n.panel.open { grid-template-rows: 200px; }\n", "a.css"), [1]);
+  assert.deepStrictEqual(linesFor("animate-layout", ".panel { grid-template-rows: 2rem 0fr; transition: grid-template-rows .3s; }\n.panel.open { grid-template-rows: 2rem 1fr; }\n", "a.css"), [1]);
+  assert.deepStrictEqual(linesFor("animate-layout", ".a { grid-template-rows: 0fr; transition: grid-template-rows .3s; }\n.a.open { grid-template-rows: 1fr; }\n.page { grid-template-rows: auto 1fr auto; }\n", "a.css"), [1]);
+  assert.deepStrictEqual(linesFor("animate-layout", "@keyframes open {\n  from { grid-template-rows: 0fr }\n  to { grid-template-rows: 100px }\n}\n", "a.css"), [1]);
+  assert.deepStrictEqual(linesFor("animate-layout", '<div className="grid grid-rows-[0fr] transition-[grid-template-rows] data-[state=open]:grid-rows-[12rem]" />\n', "a.tsx"), [1]);
+  assert.deepStrictEqual(linesFor("animate-layout", '<div className="grid grid-rows-2 transition-[grid-template-rows]" />\n', "a.tsx"), [1]);
+});
+
 test("animate-layout flags transitions and keyframes on width, height, position and spacing", () => {
   assert.deepStrictEqual(linesFor("animate-layout", ".panel { transition: width 300ms ease; }\n", "a.css"), [1]);
   assert.deepStrictEqual(linesFor("animate-layout", ".drawer { transition-property: left; }\n", "a.css"), [1]);
@@ -354,7 +373,7 @@ test("animate-layout flags transitions and keyframes on width, height, position 
   // The keyframe branch reads the same layout properties as the transition branch (#1109).
   assert.deepStrictEqual(linesFor("animate-layout", "@keyframes slide {\n  from { inset: 0 }\n  to { inset: 100% }\n}\n", "a.css"), [1]);
   assert.deepStrictEqual(linesFor("animate-layout", "@keyframes grow2 {\n  from { gap: 0 }\n  to { gap: 1rem }\n}\n", "a.css"), [1]);
-  assert.deepStrictEqual(linesFor("animate-layout", "@keyframes list {\n  from { grid-template-rows: 0fr }\n  to { grid-template-rows: 1fr }\n}\n", "a.css"), [1]);
+  assert.deepStrictEqual(linesFor("animate-layout", "@keyframes list {\n  from { grid-template-rows: 0px }\n  to { grid-template-rows: 200px }\n}\n", "a.css"), [1]);
   // Opacity and transform are the fix, not the tell.
   assert.deepStrictEqual(linesFor("animate-layout", "@keyframes fade {\n  from { opacity: 0 }\n  to { opacity: 1 }\n}\n", "a.css"), []);
   // CSS property names are case-insensitive.

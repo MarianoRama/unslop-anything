@@ -6838,20 +6838,30 @@ const rules = [
     severity: "minor",
     stacks: ["js", "web", "css"],
     message: "Width, height, position, or spacing animated. The browser lays out the page again on every frame.",
-    fix: "Animate transform and opacity instead: scaleX for a progress bar, translate for a slide, grid-template-rows for an accordion.",
+    fix: "Animate transform and opacity instead: scaleX for a progress bar, translate for a slide, grid-template-rows from 0fr to 1fr for an accordion.",
     find({ code, stack }) {
       const hits = [];
       const layout = /(?<![\w-])(?:width|height|top|left|right|bottom|margin(?:-(?:top|right|bottom|left|inline|block)(?:-(?:start|end))?)?|padding(?:-(?:top|right|bottom|left|inline|block)(?:-(?:start|end))?)?|inset(?:-(?:top|right|bottom|left|inline|block)(?:-(?:start|end))?)?|gap|grid-template-(?:rows|columns))(?![\w-])/;
+      const rowValues = [
+        ...[...matches(/(?<![\w-])grid-template-rows\s*:\s*([^;{}"'`<>\]\n]*)/i, code)].map((m) => m[1]),
+        ...[...matches(/(?<![\w-])grid-rows-(\[[^\]\s"'`]*\]|[^\s"'`]+)/, code)].map((m) => m[1].replace(/^\[(.*)\]$/, "$1")),
+        ...[...matches(/\bgridTemplateRows\s*[:=]\s*([^,;}\n]*)/, code)].flatMap((m) => {
+          const literals = [...m[1].matchAll(/(["'`])([^"'`]*)\1/g)].map((l) => l[2]);
+          return literals.length ? literals : [m[1]];
+        }),
+      ].map((v) => v.trim());
+      const accordion = rowValues.includes("0fr") && rowValues.every((v) => /^[01]fr(?:\s*!important)?$/i.test(v));
+      const moves = (list) => layout.test(accordion ? list.replace(/(?<![\w-])grid-template-rows(?![\w-])/gi, "") : list);
       for (const m of matches(/(?<![\w-])transition(?:-property)?\s*:\s*([^;{}"'`<>\n]*)/, code)) {
-        if (layout.test(m[1])) hits.push(m.index);
+        if (moves(m[1])) hits.push(m.index);
       }
       if (stack === "js") {
         for (const m of matches(/\btransition(?:Property)?\s*:\s*(["'`])([^"'`\n]*)\1/, code)) {
-          if (layout.test(m[2].replace(/(?<![\w-])(?:min|max)-(?:width|height)/g, ""))) hits.push(m.index);
+          if (moves(m[2].replace(/(?<![\w-])(?:min|max)-(?:width|height)/g, ""))) hits.push(m.index);
         }
       }
       for (const m of matches(/(?<![\w:-])transition-\[([^\]\s"'`]*)\]/, code)) {
-        if (layout.test(m[1].replace(/_/g, " "))) hits.push(m.index);
+        if (moves(m[1].replace(/_/g, " "))) hits.push(m.index);
       }
       for (const m of matches(/@keyframes\s+([^\s{]+)\s*\{/, code)) {
         if (LOADING_ANIMATION_NAME.test(m[1])) continue;
@@ -6861,7 +6871,8 @@ const rules = [
         // The keyframe branch reads the same layout properties as the transition branch (#1109).
         // CSS property names are case-insensitive, so INSET: counts like inset:. A string value
         // such as --label: "gap: 1rem" is not a declaration, so quoted text is blanked first.
-        if (/(?:^|[{;\s])(?:width|height|top|left|right|bottom|margin(?:-[a-z-]+)?|padding(?:-[a-z-]+)?|inset(?:-[a-z-]+)?|gap|grid-template-(?:rows|columns))\s*:/i.test(blankLiterals(body, stack))) hits.push(m.index);
+        const declared = blankLiterals(body, stack);
+        if (/(?:^|[{;\s])(?:width|height|top|left|right|bottom|margin(?:-[a-z-]+)?|padding(?:-[a-z-]+)?|inset(?:-[a-z-]+)?|gap|grid-template-(?:rows|columns))\s*:/i.test(accordion ? declared.replace(/(?<![\w-])grid-template-rows(?=\s*:)/gi, "") : declared)) hits.push(m.index);
       }
       return hits;
     },
