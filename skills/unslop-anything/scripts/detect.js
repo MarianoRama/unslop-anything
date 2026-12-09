@@ -1820,10 +1820,16 @@ function cssTokens(value) {
   return tokens;
 }
 
-// A Tailwind arbitrary animation that loops a decorative keyframe: the keyframe first, then
-// "infinite" in the same animation (#1202). animate-[pulse_2s_1] runs once and is not a loop;
-// parentheses (cubic-bezier(0,0,0.2,1)) may hold commas, and a comma outside them starts another animation.
-const ARBITRARY_LOOP = String.raw`\[(?:pulse|ping|bounce)_(?:[^\],\s()"'\`]|\([^)\s"'\`]*\))*?_infinite(?=[_,\]])`;
+// A Tailwind arbitrary animation that loops a decorative keyframe (#1202): any of the
+// comma-separated animations in the value names the keyframe first and says "infinite"
+// anywhere after it (animate-[pulse_2s_infinite], animate-[pulse_infinite_2s],
+// animate-[fade_1s,bounce_1s_infinite]). animate-[pulse_2s_1] runs once and is not a loop.
+// Parentheses (cubic-bezier(0,0,0.2,1)) may hold commas; a comma outside them starts another animation.
+const ARBITRARY_LOOP = (() => {
+  const token = String.raw`(?:[^\],\s()_"'\`]|\([^)\s"'\`]*\))+`;
+  const animation = String.raw`(?:[^\],\s()"'\`]|\([^)\s"'\`]*\))*`;
+  return String.raw`\[(?:${animation},)*(?:pulse|ping|bounce)(?:_${token})*?_infinite(?=[_,\]])`;
+})();
 
 const DECORATIVE_ANIMATION_NAME = /(?:^|[-_])(?:pulse|ping|bounce|glow|breathe)(?:$|[-_])/i;
 const LOADING_ANIMATION_NAME = /(?:^|[-_])(?:spin|loader|loading|skeleton|shimmer)(?:$|[-_])/i;

@@ -9010,6 +9010,10 @@ test("decorative-pulse reads a Tailwind arbitrary animate-[...] value that names
   assert.deepStrictEqual(lines(".badge {\n  @apply animate-[ping_1s_3];\n}\n", "app.css"), []);
   // Infinite in another animation of the same value does not make the pulse loop.
   assert.deepStrictEqual(lines('<span className="animate-[pulse_2s_1,spin_1s_infinite]" />\n'), []);
+  // "infinite" may come right after the keyframe, and a later animation in the value may be the loop.
+  assert.deepStrictEqual(lines('<span className="animate-[pulse_infinite_2s]" />\n'), [1]);
+  assert.deepStrictEqual(lines('<span className="animate-[pulse_2s_1,bounce_1s_infinite]" />\n'), [1]);
+  assert.deepStrictEqual(lines(".badge {\n  @apply animate-[fade_1s_cubic-bezier(0,0,0.2,1),ping_1s_infinite];\n}\n", "app.css"), [2]);
   // A pulse mixed with a bounce is not a skeleton, even on a neutral shape: both rules read it.
   const mixed = '<div className="animate-[pulse_2s_infinite,bounce_1s_infinite] h-4 w-32 bg-gray-200" />\n';
   assert.deepStrictEqual(lines(mixed), [1]);
