@@ -11425,6 +11425,26 @@ test("invented-stat reads a statistic set on a label's text, like a UIKit stat t
   assert.deepStrictEqual(scanSource("<p>1 in 3 teams report</p>\n", "a.tsx", { kind: "web" }).map((f) => f.rule), []);
 });
 
+test("invented-stat reads a statistic passed as a JSX prop on a stat component (issue #1190)", () => {
+  const lines = (src) => scanSource(src, "Dashboard.tsx", { kind: "web" }).filter((f) => f.rule === "invented-stat").map((f) => f.line);
+  // The issue's repro.
+  assert.deepStrictEqual(lines('<StatCard value="12K" label="Active users" />\n'), [1]);
+  assert.deepStrictEqual(lines('<Stat value="98%" label="Uptime" />\n'), [1]);
+  assert.deepStrictEqual(lines('<Metric value="$2.5M" label="Revenue" />\n'), [1]);
+  // Other stat names and keys, a string in braces, and a prop on a later line.
+  assert.deepStrictEqual(lines("<StatsItem count='10K+' />\n"), [1]);
+  assert.deepStrictEqual(lines('<KpiTile total={"1.2B"} />\n'), [1]);
+  assert.deepStrictEqual(lines('<ui.Counter\n  label="Teams"\n  number="500+"\n/>\n'), [3]);
+  // Not a stat component, or not a static figure: quiet.
+  assert.deepStrictEqual(lines('<Progress value="40%" />\n'), []);
+  assert.deepStrictEqual(lines('<input value="50%" />\n'), []);
+  assert.deepStrictEqual(lines('<StatusBadge value="98%" />\n'), []);
+  assert.deepStrictEqual(lines('<StatCard value={stats.users} label="Active users" />\n'), []);
+  assert.deepStrictEqual(lines('<StatCard value="Users" />\n'), []);
+  // The data literal still reports once, not twice.
+  assert.deepStrictEqual(lines('const stats = [{ value: "12K", label: "Active users" }];\n'), [1]);
+});
+
 test("invented-stat counts billions written with B, like 1.2B and $4.5B (issue #825)", () => {
   const hits = (code, file = "Stats.tsx") =>
     scanSource(code, file, { kind: "web" })

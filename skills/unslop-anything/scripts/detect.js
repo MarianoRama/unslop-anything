@@ -6891,6 +6891,20 @@ const rules = [
         }
         hits.push(m.index);
       }
+      // The same keys written as a JSX prop on a stat component: <StatCard value="12K" />,
+      // <Metric value="$2.5M" /> (#1190). Only a tag named for a stat counts, so a progress
+      // bar or an <input value="50%"> stays quiet, and value={stats.users} is data.
+      // "Stat" must not run on into another word (Status, State).
+      if (stack === "js" || stack === "web") {
+        const prop = new RegExp(
+          String.raw`(?<![\w-])(?:value|stat|metric|count|total|number|figure)\s*=\s*(?:"${stat}"|'${stat}'|\{\s*(["'\`])${stat}\1\s*\})`,
+          "g",
+        );
+        for (const m of matches(prop, code)) {
+          const tag = /^<([\w.:-]+)/.exec(ownerTag(code, m.index) ?? "")?.[1].split(".").pop();
+          if (tag && /Stat(?![a-rt-z])|Metric|Kpi|KPI|Counter/.test(tag)) hits.push(m.index);
+        }
+      }
       return hits;
     },
   },
